@@ -32,6 +32,7 @@ git switch main && git rebase crossover
 | ntdll: Point GSBASE at the TEB while running PE code on macOS | CrossOver reverts upstream's GSBASE switching, so `%gs`-relative TEB reads such as Mono's `%gs:0x68` (LastErrorValue) returned pthread data (Unity games). `tests/gs-teb.c` checks it. |
 | ntdll: Skip WINEDLLPATH directories that don't exist | A missing directory left a gap in `WINEDLLDIRn`, which hid every later one from the PE loader; a fresh prefix then failed to load kernel32. |
 | ntdll: Keep CrossOver's GSBASE scheme in D3DMetal processes | Apple's D3DMetal calls from PE code straight into native code that expects `%gs` to stay at pthread data, so when `WINEDLLPATH_D3DMETAL` is set the GSBASE switching is off (Unity games under D3DMetal keep the old limitation). |
+| winemac.drv: Record displays that connect after the session started | Starting modes were saved once per session, so a TV or monitor connected later lost Retina mode. `tests/displays.c` checks it. |
 
 ## Building
 
@@ -50,7 +51,8 @@ scripts/stage.sh              # build/install/PuffletRuntime.app
 
 `tests/run.sh` then checks the staged app in a throwaway prefix with Pufflet's
 environment: the `%gs` TEB test, gnutls (bcrypt RSA), freetype, a D3D11 device
-through DXMT, and H.264/AAC decoding through Media Foundation and GStreamer.
+through DXMT, H.264/AAC decoding through Media Foundation and GStreamer, and
+Retina mode on a display that connects mid-session.
 
 `build/install/PuffletRuntime.app` is the `SOURCE_APP` for Pufflet's
 `scripts/ci/package-runtime.sh prepare`, which signs and packages it.

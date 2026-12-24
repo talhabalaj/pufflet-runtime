@@ -300,6 +300,34 @@ fail:
 }
 
 
+/***********************************************************************
+ *              record_late_display
+ *
+ * Record the mode of a display that connected after the initial modes were
+ * stored.  ChangeDisplaySettings looks a display up before changing its mode,
+ * so a display with no entry is still in the mode the user gave it.
+ */
+static BOOL record_late_display(CGDirectDisplayID displayID)
+{
+    HKEY parent_hkey;
+    BOOL ret;
+
+    /* A mirroring display is in a mode that suits its master, not its own. */
+    if (CGDisplayMirrorsDisplay(displayID) != kCGNullDirectDisplay)
+        return FALSE;
+
+    /* @@ Wine registry key: HKLM\Software\Wine\Mac Driver\Initial Display Mode */
+    if (!(parent_hkey = reg_create_ascii_key(NULL, "\\Registry\\Machine\\Software\\Wine\\Mac Driver\\Initial Display Mode",
+                                             REG_OPTION_VOLATILE, NULL)))
+        return FALSE;
+
+    ret = write_display_settings(parent_hkey, displayID);
+    TRACE("display 0x%08x -> %d\n", displayID, ret);
+    NtClose(parent_hkey);
+    return ret;
+}
+
+
 static BOOL read_dword(HKEY hkey, const char* name, DWORD* val)
 {
     char buffer[offsetof(KEY_VALUE_PARTIAL_INFORMATION, Data[sizeof(*val)])];
@@ -341,7 +369,9 @@ static struct display_mode_descriptor* create_original_display_mode_descriptor(C
 
     snprintf(display_key, sizeof(display_key), display_key_format, CGDisplayUnitNumber(displayID));
     /* @@ Wine registry key: HKLM\Software\Wine\Mac Driver\Initial Display Mode\Display 0xnnnnnnnn */
-    if (!(hkey = reg_open_key(NULL, nameW, asciiz_to_unicode(nameW, display_key) - sizeof(WCHAR))))
+    if (!(hkey = reg_open_key(NULL, nameW, asciiz_to_unicode(nameW, display_key) - sizeof(WCHAR))) &&
+        (!record_late_display(displayID) ||
+         !(hkey = reg_open_key(NULL, nameW, asciiz_to_unicode(nameW, display_key) - sizeof(WCHAR)))))
         return NULL;
 
     desc = malloc(sizeof(*desc));

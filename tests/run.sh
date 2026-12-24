@@ -24,6 +24,7 @@ trap 'exit 130' INT TERM
 cc=x86_64-w64-mingw32-gcc
 $cc -O1 -o "$OUT/gs-teb.exe" "$ROOT/tests/gs-teb.c"
 $cc -O1 -o "$OUT/probe.exe" "$ROOT/tests/probe.c" -lbcrypt -ld3d11 -ldxgi -lgdi32 -luuid -ldxguid
+$cc -O1 -o "$OUT/displays.exe" "$ROOT/tests/displays.c"
 $cc -O1 -o "$OUT/media.exe" "$ROOT/tests/media.c" -lmfplat -lmfreadwrite -lmfuuid -lole32 -lstrmiids -luuid
 
 timeout 300 "$W/bin/wine" wineboot -i >/dev/null 2>&1
@@ -44,5 +45,10 @@ if command -v ffmpeg >/dev/null; then
 else
     echo "ffmpeg not found, skipping the media probe"
 fi
+# Last, because Retina mode only applies to a session started after it's set.
+timeout 60 "$W/bin/wine" reg add 'HKCU\Software\Wine\Mac Driver' /v RetinaMode /d y /f >/dev/null 2>&1
+teardown
+timeout 120 "$W/bin/wine" "$OUT/displays.exe" 2>/dev/null | tee "$OUT/displays.log"
+grep -q "DISPLAYS PASS" "$OUT/displays.log" || status=1
 echo "$([ $status = 0 ] && echo PASS || echo FAIL) (logs in $OUT)"
 exit $status
